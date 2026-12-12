@@ -5,11 +5,12 @@ Only `workflows/docker.yml` is active. This fork intentionally does not restore 
 ## Docker workflow
 
 - Triggers: `push`, `workflow_dispatch`.
-- Builds and pushes `Dockerfile.DIY` to GHCR as `latest`.
+- Builds and pushes `Dockerfile.DIY` to GHCR as `latest`, passing the source commit as the `DSH_CLIENT_COMMIT_HASH` build argument because the build context excludes `.git`.
 - Permissions: `contents: read`, `packages: write`, `actions: write`.
-- Keeps at least three recent workflow runs; smoke-tests `web`, `headless`, token URL, and printed output.
+- Keeps at least three recent workflow runs; smoke-tests an anonymous pull, `web`, `headless`, token URL, and printed output.
+- Package visibility is not settable through the REST API with `GITHUB_TOKEN`. After the first successful push, set the package to Public once at `https://github.com/users/<owner>/packages/container/deepseek-harness/settings`; the smoke test fails with that URL until then.
 - Required checks outside this repository are not controlled by repository workflow files.
 
 ## Verification
 
-After pushing, inspect GitHub Actions runs for `workflows/docker.yml`, filter by the pushed head SHA, wait for completion, and read failed-job logs. Check Docker build, smoke test, package visibility, cleanup, and artifact upload results when reported.
+After pushing, inspect GitHub Actions runs for `workflows/docker.yml`, filter by the pushed head SHA, wait for completion, and read failed-job logs. Check the Docker build, smoke test, and artifact upload results when reported.

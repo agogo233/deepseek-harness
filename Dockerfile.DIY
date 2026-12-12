@@ -2,8 +2,10 @@
 ARG NODE_IMAGE=node:24.22.3-bookworm-slim
 
 FROM ${NODE_IMAGE} AS build
+ARG DSH_CLIENT_COMMIT_HASH
 ENV DSH_GATE_CONCURRENCY=2 \
-    COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    DSH_CLIENT_COMMIT_HASH=${DSH_CLIENT_COMMIT_HASH}
 RUN apt-get update && apt-get install -y --no-install-recommends \
       git ca-certificates python3 make g++ musl-tools \
  && rm -rf /var/lib/apt/lists/*
