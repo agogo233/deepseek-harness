@@ -84,10 +84,14 @@ jobs:
                 started=1
                 break
               fi
+              running=$(docker inspect -f '{{.State.Running}}' dsh-smoke 2>/dev/null || true)
+              if [ "$running" != true ]; then
+                break
+              fi
               sleep 2
             done
             if [ "$started" != 1 ]; then
-              echo "=== dsh-smoke did not print its entry URL within 120s ==="
+              echo "=== dsh-smoke did not print its entry URL ==="
               docker ps -a --filter name=dsh-smoke
               docker logs dsh-smoke 2>&1 | tail -100
               docker inspect dsh-smoke 2>&1 | tail -40
