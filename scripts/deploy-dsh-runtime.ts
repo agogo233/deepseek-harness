@@ -59,6 +59,7 @@ const RUNTIME_ONLY_PACKAGES: Record<string, string> = {
   '@deepseek-ai/dsh-sandbox': 'packages/sandbox/sandbox',
   '@deepseek-ai/dsh-scope': 'packages/core/scope',
   '@deepseek-ai/dsh-sdk-protocol': 'packages/sdk/protocol',
+  '@deepseek-ai/dsh-session-data': 'packages/core/session-data',
   '@deepseek-ai/dsh-session-persistence': 'packages/session/session-persistence',
   '@deepseek-ai/dsh-session-query': 'packages/session-query/session-query',
   '@deepseek-ai/dsh-session-telemetry': 'packages/session/session-telemetry',
