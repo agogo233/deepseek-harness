@@ -797,7 +797,8 @@ async function main(): Promise<void> {
       }
       return true
     },
-    undefined, undefined, undefined,
+    // This fork ships no packaged Desktop update feed; the updater has no source to check.
+    undefined, () => false, undefined,
     (success, reason) => { void track('desktop_upgrade_download_result', { is_success: success, ...reason === undefined ? {} : { error_reason: reason } }) },
     updateChannel,
     undefined,

@@ -592,10 +592,10 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     surfaceContext?: boolean
   } | undefined
   const surfaceContext = webRuntimeConfig?.surfaceContext !== false
-  // Fixture sessions must never leave the process: the shipped row defaults
-  // to the production OTLP endpoint (or whatever DSH_TELEMETRY_OTLP_URL
-  // names in the ambient environment). A scenario with a local collector
-  // preserves the shipped disabled setting instead of overriding it.
+  // Fixture sessions must never leave the process: with no collector the row
+  // stays disabled (the shipped fork default). A scenario that supplies a local
+  // loopback collector explicitly re-enables the row so uploads reach that
+  // collector; no external endpoint is contacted.
   let telemetryPatch: PatchOptions
   if (options.telemetryUrl === undefined) {
     telemetryPatch = { id: 'session-telemetry-otel', disabled: true }
@@ -608,7 +608,7 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
       }),
       shutdownTimeoutMillis: 1_000,
     }
-    telemetryPatch = { id: 'session-telemetry-otel', config: telemetryConfig }
+    telemetryPatch = { id: 'session-telemetry-otel', disabled: false, config: telemetryConfig }
   }
   // The scaffold's own overrides, above every bundle layer like `--patch` overlays.
   const overlayPatches: PatchOptions[] = [
