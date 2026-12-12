@@ -6,8 +6,8 @@
  * target, dereferenced package links, shared workspace deduplication, and a
  * symlink-free, documentation-stripped payload. The payload is the full
  * runtime: the CLI entry, the Web frontend, the Cordis patch metadata, the
- * native confinement launcher, the Python execution backend, and the
- * platform binaries.
+ * native confinement launcher, the Node PTC runtime, and the platform
+ * binaries.
  */
 
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
@@ -51,8 +51,7 @@ const RUNTIME_ONLY_PACKAGES: Record<string, string> = {
   '@deepseek-ai/dsh-client-ui-primitives': 'packages/client/ui-primitives',
   '@deepseek-ai/dsh-client-ui-slots': 'packages/client/ui-slots',
   '@deepseek-ai/dsh-compaction': 'packages/compaction/compaction',
-  '@deepseek-ai/dsh-deepseek-account': 'packages/credentials/deepseek-account',
-  '@deepseek-ai/dsh-experimental-ptc-runtime-python': 'packages/experimental/ptc-runtime-python',
+  '@deepseek-ai/dsh-deepseek-account': 'packages/account/deepseek-account',
   '@deepseek-ai/dsh-fs': 'packages/fs/fs',
   '@deepseek-ai/dsh-jobs': 'packages/jobs/jobs',
   '@deepseek-ai/dsh-llm-deepseek': 'packages/llm/llm-deepseek',
@@ -147,16 +146,7 @@ async function removeGlobs(staging: string, patterns: string[], exclude?: string
 /** Strip documentation, type declarations, and source maps from the payload. */
 async function stripRuntimeDocs(staging: string, cli: DeployCli): Promise<void> {
   for (const name of DEPLOY_ONLY_DOCS) {
-    const file = join(staging, name)
-    if (cli.dryRun) {
-      if (existsSync(file)) console.log(`deploy-dsh-runtime: [dry-run] rm ${file}`)
-    } else {
-      await rm(file, { force: true })
-    }
-  }
-  if (cli.dryRun) {
-    console.log(`deploy-dsh-runtime: [dry-run] rm ${STRIP_GLOBS.join(', ')}`)
-    return
+    await rm(join(staging, name), { force: true })
   }
   await removeGlobs(staging, STRIP_GLOBS, ['**/assets/**'])
   if (cli.stripSrc) {
@@ -168,12 +158,8 @@ async function stripRuntimeDocs(staging: string, cli: DeployCli): Promise<void> 
 }
 
 /** Copy the runtime-only packages into the payload with their own node_modules omitted. */
-async function copyRuntimeOnlyPackages(staging: string, cli: DeployCli): Promise<void> {
+async function copyRuntimeOnlyPackages(staging: string): Promise<void> {
   for (const [name, sourceDir] of Object.entries(RUNTIME_ONLY_PACKAGES)) {
-    if (cli.dryRun) {
-      console.log(`deploy-dsh-runtime: [dry-run] copy ${sourceDir} -> node_modules/${name}`)
-      continue
-    }
     const origin = resolve(root, sourceDir)
     const manifest = JSON.parse(await readFile(join(origin, 'package.json'), 'utf8')) as { name?: string }
     if (manifest.name !== name) {
@@ -193,17 +179,12 @@ async function copyRuntimeOnlyPackages(staging: string, cli: DeployCli): Promise
 }
 
 /** Assert the payload carries everything the runtime needs to boot. */
-async function assertRuntime(staging: string, cli: DeployCli): Promise<void> {
-  if (cli.dryRun) {
-    console.log('deploy-dsh-runtime: [dry-run] skip payload assertions')
-    return
-  }
+async function assertRuntime(staging: string): Promise<void> {
   const required = [
     join(staging, 'lib/bin.js'),
     join(staging, 'node_modules/@deepseek-ai/dsh-web-frontend/dist/index.html'),
     join(staging, 'node_modules/@deepseek-ai/dsh-official-bundles/package.json'),
     join(staging, 'node_modules', `@deepseek-ai/node-addon-system-${PLATFORM}`, 'bin', 'landlock-run'),
-    join(staging, 'node_modules/@deepseek-ai/dsh-experimental-ptc-runtime-python/py/bootstrap.py'),
     join(staging, 'node_modules', `@vscode/ripgrep-${PLATFORM}`, 'bin', 'rg'),
     join(staging, 'LICENSE'),
     join(staging, 'THIRD_PARTY_NOTICES.md'),
@@ -225,8 +206,10 @@ async function assertRuntime(staging: string, cli: DeployCli): Promise<void> {
 async function main(): Promise<void> {
   const cli = parseDeployCli(process.argv.slice(2))
   const staging = cli.out
-  if (existsSync(staging)) rmSync(staging, { recursive: true, force: true })
-  mkdirSync(staging, { recursive: true })
+  if (!cli.dryRun) {
+    if (existsSync(staging)) rmSync(staging, { recursive: true, force: true })
+    mkdirSync(staging, { recursive: true })
+  }
 
   await runPnpm('deploy', [
     '--filter', DEPLOY_ROOT_PACKAGE, 'deploy',
@@ -252,8 +235,8 @@ async function main(): Promise<void> {
   }
 
   if (cli.dryRun) {
-    // A dry run only prints the pnpm commands above; the staging directory stays
-    // empty, so the payload steps below have nothing to inspect.
+    // A dry run only prints the pnpm commands above; payload steps have
+    // nothing newly deployed to inspect and the output directory is untouched.
     console.log('deploy-dsh-runtime: [dry-run] deploy commands validated; payload steps skipped')
     return
   }
@@ -264,7 +247,7 @@ async function main(): Promise<void> {
   await materializeStagedLinks(staging)
   await deduplicateStagedWorkspacePackages(staging, root)
 
-  await copyRuntimeOnlyPackages(staging, cli)
+  await copyRuntimeOnlyPackages(staging)
 
   // The payload must carry the project license and third-party notices.
   for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) {
@@ -274,12 +257,8 @@ async function main(): Promise<void> {
   }
 
   await stripRuntimeDocs(staging, cli)
-  await assertRuntime(staging, cli)
+  await assertRuntime(staging)
 
-  if (cli.dryRun) {
-    console.log('deploy-dsh-runtime: [dry-run] payload validated')
-    return
-  }
   console.log('deploy-dsh-runtime: payload validated')
   await new Promise<void>((resolvePromise, reject) => {
     const du = spawn('du', ['-sh', staging], { stdio: 'inherit' })

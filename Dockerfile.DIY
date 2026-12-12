@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG NODE_IMAGE=node:24-bookworm-slim
+ARG NODE_IMAGE=node:24.22.3-bookworm-slim
 
 FROM ${NODE_IMAGE} AS build
 ENV DSH_GATE_CONCURRENCY=2 \
@@ -18,7 +18,6 @@ RUN pnpm exec tsx scripts/deploy-dsh-runtime.ts --out /out --no-restore-dev
 RUN test -f /out/lib/bin.js \
  && test -f /out/node_modules/@deepseek-ai/dsh-web-frontend/dist/index.html \
  && test -f /out/node_modules/@deepseek-ai/dsh-official-bundles/package.json \
- && test -f /out/node_modules/@deepseek-ai/dsh-experimental-ptc-runtime-python/py/bootstrap.py \
  && test -f /out/LICENSE \
  && test -f /out/THIRD_PARTY_NOTICES.md
 
