@@ -78,21 +78,28 @@ jobs:
             started=0
             for i in $(seq 1 60); do
               docker logs dsh-smoke > /tmp/dsh-smoke.log 2>&1 || true
-              if grep -q 'dsh web:' /tmp/dsh-smoke.log; then
+              # The startup URL line carries the entry URL; the plain-HTTP
+              # warning shares its label and never carries one.
+              if grep -qE 'dsh web: https?://' /tmp/dsh-smoke.log; then
                 started=1
                 break
               fi
               sleep 2
             done
             if [ "$started" != 1 ]; then
-              echo "=== dsh-smoke did not print 'dsh web:' within 120s ==="
+              echo "=== dsh-smoke did not print its entry URL within 120s ==="
               docker ps -a --filter name=dsh-smoke
               docker logs dsh-smoke 2>&1 | tail -100
               docker inspect dsh-smoke 2>&1 | tail -40
               exit 1
             fi
-            url=$(grep -m1 -o 'http://[^ ]*token=[^ ]*' /tmp/dsh-smoke.log)
-            test -n "$url"
+            url=$(grep -m1 -oE 'dsh web: https?://[^ ]*token=[^ ]*' /tmp/dsh-smoke.log | head -1 || true)
+            url=${url#dsh web: }
+            if [ -z "$url" ]; then
+              echo "=== dsh-smoke printed no token URL ==="
+              docker logs dsh-smoke 2>&1 | tail -100
+              exit 1
+            fi
             curl -fsS "$url" -o /dev/null
             docker rm -f dsh-smoke
             docker run --rm \
